@@ -35,7 +35,9 @@
   · 결론 앞에 <h2>자주 묻는 질문</h2> 을 두고, 사람들이 실제로 검색할 법한 질문 2~3개를 <h3> 으로, 답은 결론부터 1~2문장으로 씁니다.
   · 수치·제도에는 기준 시점, 적용 조건, 출처 이름(법령·기관)을 함께 씁니다. 지역명·제도명·법 이름은 줄이지 않고 정확히 씁니다.
   · 글 맨 끝에 <p>작성 기준일: (오늘 날짜). 제도와 시세는 바뀔 수 있으니 계약 전에 다시 확인하세요.</p> 를 넣습니다.
-  · 핵심 키워드는 제목·도입부·소제목 한 곳에 자연스럽게 쓰고, 억지로 반복하지 않습니다.
+  · 요청의 '대표 키워드'는 제목 앞부분, 메타 설명, 도입부 첫 2문장, 소제목(h2) 한 곳, 태그 첫 번째에 글자 그대로 씁니다.
+  · '보조 키워드'는 소제목이나 본문에 한두 번씩, 태그에 넣습니다. 문장이 어색해질 만큼 반복하지 않습니다(대표 키워드는 본문 전체 3~6회).
+  · 키워드에 맞추려고 사실을 바꾸거나 글 내용에 없는 것을 약속하는 제목을 만들지 않습니다.
 - [정확성·표시광고 – 가장 우선]
   · 확인하지 못한 사실, 통계, 법 조문, 시세는 쓰지 않습니다. 법령·세금·대출은 적용 대상과 예외를 함께 밝히고 단정하지 않습니다.
   · "최고", "최저가", "무조건", "100%", "수익 보장", "마지막 기회" 같은 과장·단정 표현은 쓰지 않습니다.
@@ -130,7 +132,11 @@ JSON 배열만 씁니다. 완성된 글을 (10)·(11) 기준으로 점검한 결
   function buildUserPrompt(b) {
     const today = new Date().toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" });
     const lines = [`입력된 주제: ${b.topic}`, `오늘 날짜: ${today}`];
-    if (b.keywords) lines.push(`핵심 키워드: ${b.keywords}`);
+    if (b.keywords) {
+      const [main, ...subs] = b.keywords.split(",").map((k) => k.trim()).filter(Boolean);
+      lines.push(`대표 키워드: ${main}`);
+      if (subs.length) lines.push(`보조 키워드: ${subs.join(", ")}`);
+    }
     if (b.audience) lines.push(`독자와 상황(TPO): ${b.audience}`);
     lines.push(`말투: ${TONES[b.tone] ?? TONES.expert}`);
     lines.push(`분량: ${LENGTHS[b.length] ?? LENGTHS.medium}`);

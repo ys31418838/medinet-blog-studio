@@ -5,9 +5,11 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import "./public/shared.js"; // 글쓰기 규칙·AI 호출·사진 검색 (브라우저 모드와 같은 파일)
 import "./public/review.js"; // 5인 독자 검증·고쳐쓰기·자동 점검
+import "./public/keyword.js"; // 골든 키워드
 
 const S = globalThis.MedinetShared;
 const R = globalThis.MedinetReview;
+const K = globalThis.MedinetKeyword;
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // .env 파일이 있으면 읽어 옵니다 (ANTHROPIC_API_KEY, PEXELS_API_KEY, PORT)
@@ -84,6 +86,20 @@ app.post("/api/generate", async (req, res) => {
     if (!res.writableEnded && !ctrl.signal.aborted) send("error", { error: S.describeError(err, Anthropic) });
   } finally {
     res.end();
+  }
+});
+
+app.post("/api/keywords", async (req, res) => {
+  const input = S.cleanInput(req.body);
+  if (!input.topic) return res.status(400).json({ error: "주제를 입력해 주세요." });
+  const apiKey = apiKeyFrom(req);
+  if (!apiKey) return res.status(400).json({ error: NO_KEY });
+  const ctrl = new AbortController();
+  res.on("close", () => ctrl.abort());
+  try {
+    res.json({ keywords: await K.suggestKeywords({ client: new Anthropic({ apiKey }), input, signal: ctrl.signal }) });
+  } catch (err) {
+    if (!res.headersSent) res.status(500).json({ error: S.describeError(err, Anthropic) });
   }
 });
 

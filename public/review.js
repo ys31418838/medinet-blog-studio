@@ -216,9 +216,11 @@ ${auto || "(없음)"}`;
         if (missing.length) fail(`매물 광고 명시사항이 본문에 없음: ${missing.join("·")}`);
         warn("매물별 명시사항(소재지·면적·가격·종류·거래형태·층수·관리비 등)은 직접 대조해 주세요");
       }
-      const keyword = squash((input.keywords || "").split(",")[0]);
-      if (keyword && !squash(title).includes(keyword)) warn("제목에 핵심 키워드가 없음");
-      if (keyword && !squash(text.slice(0, 300)).includes(keyword)) warn("도입부에 핵심 키워드가 없음");
+      const [keyword, ...subs] = (input.keywords || "").split(",").map(squash).filter(Boolean);
+      if (keyword && !squash(title).includes(keyword)) fail("제목에 대표 키워드가 없음");
+      if (keyword && !squash(text.slice(0, 300)).includes(keyword)) warn("도입부에 대표 키워드가 없음");
+      const unused = subs.filter((k) => !squash(text).includes(k));
+      if (unused.length) warn(`본문에 없는 보조 키워드: ${unused.join(", ")}`);
     }
 
     if (title.length < 15 || title.length > 40) warn(`제목 ${title.length}자 (권장 15~40자)`);

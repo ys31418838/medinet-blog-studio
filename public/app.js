@@ -120,6 +120,7 @@
 
   const S = window.MedinetShared;
   const R = window.MedinetReview;
+  const K = window.MedinetKeyword;
   let sdkPromise = null;
   const loadSdk = () =>
     (sdkPromise ??= import("https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.8.0/+esm").then((m) => m.default));
@@ -199,6 +200,22 @@
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || `서버 오류 (${res.status})`);
       return j;
+    },
+
+    async keywords(body) {
+      if (mode === "browser") {
+        const { Anthropic, client } = await browserClient();
+        try {
+          return await K.suggestKeywords({ client, input: S.cleanInput(body) });
+        } catch (err) {
+          if (err instanceof Anthropic.AnthropicError) throw new Error(S.describeError(err, Anthropic));
+          throw err;
+        }
+      }
+      const res = await fetch("/api/keywords", { method: "POST", headers: headers(), body: JSON.stringify(body) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || `서버 오류 (${res.status})`);
+      return j.keywords;
     },
 
     async listings(text) {
@@ -588,6 +605,99 @@
       .join("");
   }
 
+  // ── 골든 키워드 ──
+  let kwRanked = [];
+  const kwSay = (msg, err = false) => {
+    $("#kwStatus").textContent = msg;
+    $("#kwStatus").classList.toggle("err", err);
+  };
+  const kwSaved = store.get("medinet_keyword", {});
+  $("#kwCandidates").value = kwSaved.candidates || "";
+  $("#kwResult").value = kwSaved.result || "";
+  $("#kwMin").value = kwSaved.min ?? 100;
+  const kwSave = () => store.set("medinet_keyword", { candidates: $("#kwCandidates").value, result: $("#kwResult").value, min: $("#kwMin").value });
+  for (const id of ["#kwCandidates", "#kwResult", "#kwMin"]) $(id).addEventListener("change", kwSave);
+  function kwShowState() {
+    const [main, ...subs] = $("#keywords").value.split(",").map((k) => k.trim()).filter(Boolean);
+    $("#kwState").textContent = main ? `— 대표 “${main}”${subs.length ? ` 외 ${subs.length}개` : ""}` : "— 아직 안 정함";
+  }
+  $("#keywords").addEventListener("input", kwShowState);
+  // 주제가 바뀌면 앞 글의 키워드를 그대로 쓰지 않습니다
+  let kwTopic = "";
+  $("#topic").addEventListener("change", () => {
+    if (kwTopic && kwTopic !== $("#topic").value.trim()) {
+      $("#keywords").value = "";
+      kwTopic = "";
+      kwShowState();
+      toast("주제가 바뀌어 키워드를 비웠어요. 다시 정해 주세요.");
+    }
+  });
+
+  $("#kwSuggestBtn").addEventListener("click", async () => {
+    const topic = $("#topic").value.trim();
+    if (!topic) return $("#topic").focus();
+    if (!serverKey && !settings.apiKey) {
+      toast("먼저 설정에서 API 키를 넣어 주세요");
+      return go("settings");
+    }
+    $("#kwSuggestBtn").disabled = true;
+    kwSay("추측 키워드를 뽑는 중…");
+    try {
+      const list = await api.keywords({ topic, audience: $('[name="audience"]').value });
+      $("#kwCandidates").value = list.join("\n");
+      $("#kwResult").value = "";
+      $("#kwTableWrap").hidden = $("#kwApplyBtn").hidden = true;
+      kwSave();
+      kwSay(`후보 ${list.length}개를 뽑았어요. 마피아넷에서 조회해 주세요.`);
+    } catch (err) {
+      kwSay(err.message, true);
+    } finally {
+      $("#kwSuggestBtn").disabled = false;
+    }
+  });
+  $("#kwOpenBtn").addEventListener("click", async () => {
+    const list = K.tidy($("#kwCandidates").value.split("\n"));
+    if (!list.length) return kwSay("먼저 추측 키워드를 뽑거나 적어 주세요.", true);
+    window.open(K.MAFIA_URL, "_blank", "noopener");
+    const ok = await copyText(list.join("\n"));
+    kwSay(ok ? `${list.length}개를 복사했어요. 마피아넷 입력칸에 Ctrl+V 후 조회하세요.` : "복사에 실패했어요. 위 칸의 키워드를 직접 복사해 주세요.", !ok);
+  });
+  $("#kwRankBtn").addEventListener("click", () => {
+    const { rows, skipped } = K.parseRows($("#kwResult").value);
+    kwSave();
+    if (!rows.length) return kwSay("검색량과 발행량을 읽지 못했어요. 표 전체를 복사했는지 확인하거나 “키워드 검색량 발행량”으로 적어 주세요.", true);
+    kwRanked = K.rankKeywords(rows, Number($("#kwMin").value) || 0).slice(0, 20);
+    const main = kwRanked.findIndex((r) => r.enough);
+    let subs = 0;
+    $("#kwTable").innerHTML =
+      "<thead><tr><th>대표</th><th>보조</th><th>키워드</th><th>검색량</th><th>발행량</th><th>비율</th><th>판정</th></tr></thead><tbody>" +
+      kwRanked
+        .map((r, i) => {
+          const sub = i !== main && r.enough && subs < 3 && ++subs;
+          return `<tr><td><input type="radio" name="kwMain" value="${i}" ${i === Math.max(main, 0) ? "checked" : ""} aria-label="대표"></td><td><input type="checkbox" data-sub="${i}" ${sub ? "checked" : ""} aria-label="보조"></td><td>${esc(r.keyword)}</td><td>${r.search.toLocaleString()}</td><td>${r.posts.toLocaleString()}</td><td>${Number.isFinite(r.ratio) ? r.ratio.toFixed(2) : "–"}</td><td class="${r.grade === "골든" ? "gold" : ""}">${r.grade}</td></tr>`;
+        })
+        .join("") +
+      "</tbody>";
+    $("#kwTableWrap").hidden = $("#kwApplyBtn").hidden = false;
+    const note = main < 0 ? " 최소 검색량을 넘는 키워드가 없어요. 기준을 낮추거나 후보를 바꿔 보세요." : "";
+    kwSay(`${rows.length}개를 비교했어요${skipped.length ? ` (읽지 못한 줄 ${skipped.length}개)` : ""}. 주제와 맞는지 보고 고르세요.${note}`, main < 0);
+  });
+  $("#kwApplyBtn").addEventListener("click", () => {
+    const main = Number($('input[name="kwMain"]:checked')?.value ?? 0);
+    const subs = $$("#kwTable [data-sub]:checked").map((c) => Number(c.dataset.sub)).filter((i) => i !== main).slice(0, 3);
+    $("#keywords").value = [main, ...subs].map((i) => kwRanked[i].keyword.replace(/,/g, " ")).join(", ");
+    kwTopic = $("#topic").value.trim();
+    kwShowState();
+    $("#kwBox").open = false;
+    toast("골든 키워드를 반영했어요. 제목과 본문에 들어갑니다.");
+  });
+  // 표 안의 라디오·체크박스에서 Enter 를 눌러 글쓰기가 시작되지 않게 합니다
+  $("#kwBox").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault();
+  });
+  $("#skipKeyword").checked = store.get("medinet_skipkeyword", false) === true;
+  $("#skipKeyword").addEventListener("change", (e) => store.set("medinet_skipkeyword", e.target.checked));
+
   // ── 글 생성 (실시간 스트리밍) ──
   let controller = null;
   const setStatus = (html, err = false) => {
@@ -705,6 +815,11 @@
     }
 
     if (controller) return;
+    if (!body.keywords.trim() && !$("#skipKeyword").checked) {
+      $("#kwBox").open = true;
+      $("#kwBox").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return setStatus("먼저 골든 키워드를 정해 주세요. (건너뛰려면 ‘키워드 선정 없이 쓰기’를 켜세요)", true);
+    }
     controller = new AbortController();
     setBusy(true);
     setStatus(`<span class="spin"></span>글 구성을 생각하는 중… (2~4분 걸려요)`);

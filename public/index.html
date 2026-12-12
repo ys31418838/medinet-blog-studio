@@ -82,11 +82,27 @@ if (location.protocol === "file:") {
             <input name="topic" id="topic" placeholder="예) 마포구 신혼부부 첫 전세, 계약 전 꼭 확인할 5가지" required>
           </label>
 
+          <details class="more kw" id="kwBox">
+            <summary>골든 키워드 정하기 <small id="kwState">— 아직 안 정함</small></summary>
+            <p class="hint"><b>1.</b> 제목(주제)을 넣고 추측 키워드를 뽑습니다. 직접 적거나 고쳐도 됩니다.</p>
+            <button type="button" class="btn small" id="kwSuggestBtn">추측 키워드 뽑기 (AI 호출 1번)</button>
+            <textarea id="kwCandidates" rows="5" aria-label="추측 키워드" placeholder="한 줄에 하나씩"></textarea>
+            <p class="hint"><b>2.</b> 아래 버튼으로 키워드를 복사하고 마피아넷에서 로그인 → 붙여 넣기 → 조회합니다.</p>
+            <button type="button" class="btn small" id="kwOpenBtn">복사하고 마피아넷 열기 ↗</button>
+            <p class="hint"><b>3.</b> 조회 결과 표를 드래그해 복사한 뒤 아래에 붙여 넣습니다. “키워드 검색량 발행량” 순서로 직접 적어도 됩니다.</p>
+            <textarea id="kwResult" rows="5" aria-label="마피아넷 조회 결과" placeholder="마피아넷 결과를 여기에 붙여 넣기"></textarea>
+            <label class="field"><span>최소 월간 검색량 <small>(이보다 적으면 뒤로 미룹니다)</small></span><input type="number" id="kwMin" min="0" step="10" value="100"></label>
+            <button type="button" class="btn small primary" id="kwRankBtn">골든 키워드 계산</button>
+            <p class="status" id="kwStatus" role="status"></p>
+            <div class="table-wrap" id="kwTableWrap" hidden><table class="data kw-table" id="kwTable"></table></div>
+            <button type="button" class="btn small primary" id="kwApplyBtn" hidden>선택한 키워드를 글에 반영</button>
+          </details>
+
           <details class="more">
             <summary>더 자세히 넣기 (선택) — 키워드 · 독자 · 내 경험 · 매물 · 말투 · 분량</summary>
             <label class="field">
-              <span>핵심 키워드</span>
-              <input name="keywords" placeholder="비우면 제목에서 알아서 뽑습니다">
+              <span>핵심 키워드 <small>(첫 번째가 대표 키워드, 쉼표로 구분)</small></span>
+              <input name="keywords" id="keywords" placeholder="골든 키워드를 정하면 자동으로 채워집니다">
             </label>
             <label class="field">
               <span>독자와 상황 (누가, 언제, 왜 찾나요?)</span>
@@ -133,6 +149,12 @@ if (location.protocol === "file:") {
             <input type="checkbox" name="webSearch" id="webSearch" checked>
             <span class="track"></span>
             <span>최신 자료 웹 검색 <small>통계·제도를 실제 출처로 확인하고 링크를 답니다</small></span>
+          </label>
+
+          <label class="switch">
+            <input type="checkbox" id="skipKeyword">
+            <span class="track"></span>
+            <span>키워드 선정 없이 쓰기 <small>끄면 골든 키워드를 정한 뒤에 글을 씁니다</small></span>
           </label>
 
           <label class="switch">
@@ -281,6 +303,7 @@ if (location.protocol === "file:") {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="shared.js"></script>
 <script src="review.js"></script>
+<script src="keyword.js"></script>
 <script src="images.js"></script>
 <script src="demo.js"></script>
 <script src="app.js"></script>

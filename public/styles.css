@@ -173,6 +173,12 @@ figure.slot.photo-needed{border-color:#E8C95A}
 .checks em{font-style:normal;font-weight:800;color:var(--bad)}
 .review-status{padding:10px 26px 0}
 .review-status:empty{display:none}
+.kw summary small{font-weight:500}
+.kw .table-wrap{max-height:320px}
+.kw-table td,.kw-table th{padding:6px 8px}
+.kw-table td:last-child{min-width:0;white-space:nowrap}
+.kw-table input{width:auto}
+.kw-table td.gold{font-weight:800;color:#8A6100;background:var(--mark-bg)}
 .checks li.no .mk{color:var(--bad)}
 
 /* ── 매물 표 ── */
