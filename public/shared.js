@@ -17,7 +17,7 @@
 <body>
 본문 HTML. 쓸 수 있는 태그: h2, h3, p, strong, em, u, ul, ol, li, blockquote, hr, br, table, thead, tbody, tr, th, td, a
 - style, class, script, 마크다운 문법(#, **, -)은 쓰지 않습니다. 제목·메타 설명은 본문에 다시 쓰지 않습니다.
-- 프롬프트의 구조(도입부 → 목차(ol) → 소제목 3개 이상의 본문 → 실행 팁/단계별 가이드 → 결론과 생각할 거리 → CTA)를 본문 안에 담되, 짧고 가볍게 씁니다.
+- 프롬프트의 구조(도입부 → 핵심 요약 → 목차(ol) → 소제목 3개 이상의 본문 → 실행 팁/단계별 가이드 → 자주 묻는 질문 → 결론과 생각할 거리 → CTA → 작성 기준일)를 본문 안에 담되, 짧고 가볍게 씁니다.
 - [읽히는 글 – 간결하고 흥미롭게]
   · 분량 지시를 꼭 지킵니다. 프롬프트의 '충분한 길이'보다 이 분량 지시가 우선입니다. 길게 늘이지 말고 핵심만 남깁니다.
   · 첫 2~3문장은 독자가 "내 얘기네" 하고 멈추게 만드는 훅입니다. 독자의 상황을 콕 짚는 질문이나 장면, 의외의 숫자로 시작합니다.
@@ -28,15 +28,27 @@
   · 핵심 문장과 숫자는 <strong> 으로 강조하고, 체크할 것은 짧은 목록(ul)으로 보여 줍니다.
   · 현장 예시는 짧고 생생하게 1~2개만 씁니다.
   · 결론은 3줄 이내 요약 + 독자에게 던지는 질문 하나 + 짧은 CTA 로 끝냅니다.
+- [검색·AI 답변에 인용되는 글 – AEO·GEO]
+  · 도입부 바로 뒤에 <blockquote><strong>핵심 요약</strong><br>…</blockquote> 를 두고, 제목의 질문에 대한 답을 3줄 이내로 먼저 말합니다.
+  · 소제목 바로 다음 첫 문장은 그 소제목의 답입니다. 배경 설명은 그 뒤에 씁니다.
+  · 각 문단은 따로 떼어 읽어도 뜻이 통하게 주어·대상·조건을 씁니다. "이것", "위에서 말한"으로 시작하지 않습니다.
+  · 결론 앞에 <h2>자주 묻는 질문</h2> 을 두고, 사람들이 실제로 검색할 법한 질문 2~3개를 <h3> 으로, 답은 결론부터 1~2문장으로 씁니다.
+  · 수치·제도에는 기준 시점, 적용 조건, 출처 이름(법령·기관)을 함께 씁니다. 지역명·제도명·법 이름은 줄이지 않고 정확히 씁니다.
+  · 글 맨 끝에 <p>작성 기준일: (오늘 날짜). 제도와 시세는 바뀔 수 있으니 계약 전에 다시 확인하세요.</p> 를 넣습니다.
+  · 핵심 키워드는 제목·도입부·소제목 한 곳에 자연스럽게 쓰고, 억지로 반복하지 않습니다.
+- [정확성·표시광고 – 가장 우선]
+  · 확인하지 못한 사실, 통계, 법 조문, 시세는 쓰지 않습니다. 법령·세금·대출은 적용 대상과 예외를 함께 밝히고 단정하지 않습니다.
+  · "최고", "최저가", "무조건", "100%", "수익 보장", "마지막 기회" 같은 과장·단정 표현은 쓰지 않습니다.
+  · 매물을 소개할 때는 주어진 매물 자료의 사실만 쓰고, 자료에 없는 면적·가격·층수·입주일 등은 만들지 않습니다.
+  · 중개보조원의 이름·연락처는 쓰지 않습니다. 고객의 실명·전화번호·정확한 동호수 같은 개인정보는 쓰지 않습니다.
 - 이미지가 들어갈 자리에는 그 자리에 단독 문단으로 <p>[[IMG:번호]]</p> 를 넣습니다. 번호는 1부터, <images> 의 id 와 같아야 합니다.
   이미지는 3~5장. 1번은 대표 이미지(cover)이고 본문 맨 앞에 둡니다. 나머지는 그 문단 내용을 정리한 그림이 되도록 내용 바로 뒤에 둡니다.
 - 외부 링크는 웹 검색으로 실제 확인한 출처만 <a href="URL">출처명</a> 으로 넣습니다. 확인하지 못한 링크·통계는 쓰지 않습니다.
 - 이 글은 그대로 발행됩니다. 빈칸, 대괄호 안내 문구([…]), "여기에 ○○를 쓰세요" 같은 작성자용 메모를 절대 넣지 않습니다.
   내부 링크 제안도 본문에 넣지 않습니다.
-- 경험 부분은 '작성자 경험 메모'가 있으면 그것을 중심으로 씁니다. 메모가 없거나 부족하면 공인중개사의 실무 지식으로 채웁니다:
-  상담·계약 현장에서 자주 생기는 상황, 손님들이 자주 묻는 질문, 실수하기 쉬운 지점, 확인 순서와 요령을
-  "현장에서 자주 보는 경우는…", "예를 들어 보증금 3억 원이라면…" 처럼 구체적인 수치 예시와 함께 씁니다.
-  단, 특정 날짜·특정 손님·특정 거래를 실제로 있었던 일처럼 지어내지는 않습니다.
+- 경험 부분은 '작성자 경험 메모'가 있으면 그것을 중심으로 씁니다. 메모가 없으면 경험담을 만들지 않습니다.
+  "제가 상담해 보니", "얼마 전 손님이" 처럼 직접 겪은 것처럼 쓰지 말고, 대신 실수하기 쉬운 지점과 확인 순서를
+  "예를 들어 보증금이 3억 원이라고 가정하면…" 처럼 가정임을 밝힌 수치 예시로 구체적으로 씁니다.
 - 경제적 이해관계 표시는 요청의 '표시 문구'를 따릅니다.
 </body>
 <tags>태그 10~15개, 쉼표로 구분, # 없이</tags>
@@ -84,8 +96,16 @@ JSON 배열만 씁니다. 완성된 글을 (10)·(11) 기준으로 점검한 결
   function officeBlock(office = {}) {
     const name = (office.name || "").trim();
     if (!name) return "";
-    const parts = [name, office.phone, office.address].map((v) => (v || "").trim()).filter(Boolean);
-    return `\n\n[블로그 운영자]\n이 블로그는 ${parts.join(" / ")} 에서 운영합니다. 글쓴이는 이 사무소의 공인중개사입니다.\nCTA에서 상담 연락처를 한 번만 자연스럽게 안내하고, 본문 곳곳에 홍보 문구를 넣지 않습니다.`;
+    const clean = (v) => (v || "").trim();
+    const parts = [name, office.phone, office.address].map(clean).filter(Boolean);
+    const license = [
+      clean(office.regNo) && `중개사무소 등록번호 ${clean(office.regNo)}`,
+      clean(office.agent) && `개업공인중개사 ${clean(office.agent)}`,
+    ].filter(Boolean);
+    const footer = license.length
+      ? `\n글 끝에 사무소 정보를 한 문단으로 정확히 적습니다: ${[...parts, ...license].join(" / ")}`
+      : "";
+    return `\n\n[블로그 운영자]\n이 블로그는 ${parts.join(" / ")} 에서 운영합니다. 글쓴이는 이 사무소의 공인중개사입니다.\nCTA에서 상담 연락처를 한 번만 자연스럽게 안내하고, 본문 곳곳에 홍보 문구를 넣지 않습니다.${footer}`;
   }
 
   const blogSystem = (promptText, office) => `${promptText.trim()}${officeBlock(office)}\n\n${OUTPUT_RULES}`;
@@ -116,7 +136,7 @@ JSON 배열만 씁니다. 완성된 글을 (10)·(11) 기준으로 점검한 결
     lines.push(`분량: ${LENGTHS[b.length] ?? LENGTHS.medium}`);
     lines.push(`표시 문구: ${DISCLOSURES[b.disclosure] ?? DISCLOSURES.none}`);
     lines.push("", "작성자 경험 메모:");
-    lines.push(b.experience || "(없음 — 공인중개사 실무 지식과 현장에서 흔한 상황·수치 예시로 빈칸 없이 완성)");
+    lines.push(b.experience || "(없음 — 경험담을 지어내지 말고, 실무 지식과 가정임을 밝힌 수치 예시로 빈칸 없이 완성)");
     if (b.listings) lines.push("", "참고할 매물 자료 (이 자료에 있는 사실만 사용):", b.listings);
     if (b.extra) lines.push("", `추가 요청: ${b.extra}`);
     lines.push("", b.webSearch
@@ -128,9 +148,9 @@ JSON 배열만 씁니다. 완성된 글을 (10)·(11) 기준으로 점검한 결
 
   /* 블로그 글 생성 (실시간 스트리밍). client 는 Anthropic SDK 클라이언트.
      on.delta(text), on.status({text, searches}) 로 진행 상황을 알리고, signal 로 중단할 수 있습니다. */
-  async function runBlog({ client, system, input, on = {}, signal }) {
+  async function runBlog({ client, system, input, prompt, on = {}, signal }) {
     const tools = input.webSearch ? [{ type: "web_search_20260209", name: "web_search", max_uses: 6 }] : undefined;
-    const messages = [{ role: "user", content: buildUserPrompt(input) }];
+    const messages = [{ role: "user", content: prompt || buildUserPrompt(input) }];
     const sources = new Map();
     let searches = 0;
     let message;
@@ -273,7 +293,7 @@ JSON 배열만 씁니다. 완성된 글을 (10)·(11) 기준으로 점검한 결
 
   globalThis.MedinetShared = {
     MODEL, BLOG_PROMPT_FILE, LISTING_PROMPT_FILE,
-    blogSystem, cleanInput, runBlog, runListings, describeError,
+    blogSystem, cleanInput, buildUserPrompt, runBlog, runListings, describeError,
     okHost, searchPhotos,
   };
 })();

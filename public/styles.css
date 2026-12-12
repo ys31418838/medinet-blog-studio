@@ -164,7 +164,15 @@ figure.slot.photo-needed{border-color:#E8C95A}
 .checks li{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:10px 12px;border-radius:10px;background:var(--ok-bg)}
 .checks li.no{background:var(--bad-bg)}
 .checks li b{white-space:nowrap}
-.checks .mk{font-weight:800;color:var(--ok)}
+.checks .mk{font-weight:800;color:var(--ok);white-space:nowrap;min-width:2.2em}
+.checks li.warn{background:var(--mark-bg)}
+.checks li.warn .mk{color:var(--mark-fg)}
+.checks details{margin-top:4px;font-size:13.5px}
+.checks details ul{margin:6px 0 0;padding-left:18px}
+.checks details li{display:list-item;background:none;padding:0;margin:4px 0}
+.checks em{font-style:normal;font-weight:800;color:var(--bad)}
+.review-status{padding:10px 26px 0}
+.review-status:empty{display:none}
 .checks li.no .mk{color:var(--bad)}
 
 /* ── 매물 표 ── */

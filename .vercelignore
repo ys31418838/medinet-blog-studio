@@ -1,0 +1,8 @@
+# 버셀에는 화면과 프롬프트만 올립니다 (server.js 를 올리면 서버 앱으로 인식됩니다)
+server.js
+package.json
+start.bat
+node_modules
+.env
+.env.*
+*.zip

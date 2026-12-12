@@ -4,8 +4,10 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import "./public/shared.js"; // 글쓰기 규칙·AI 호출·사진 검색 (브라우저 모드와 같은 파일)
+import "./public/review.js"; // 5인 독자 검증·고쳐쓰기·자동 점검
 
 const S = globalThis.MedinetShared;
+const R = globalThis.MedinetReview;
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // .env 파일이 있으면 읽어 옵니다 (ANTHROPIC_API_KEY, PEXELS_API_KEY, PORT)
@@ -53,6 +55,10 @@ app.post("/api/generate", async (req, res) => {
     return res.status(500).json({ error: `프롬프트 파일을 찾을 수 없습니다: ${path.join(PROMPT_DIR, S.BLOG_PROMPT_FILE)}` });
   }
 
+  // 5인 검증 뒤 고쳐쓰기: 1차 글과 검토 의견을 함께 보냅니다
+  const revise = req.body?.revise;
+  const prompt = revise?.draft ? R.buildRevisionPrompt(input, revise.draft, revise.reviews, revise.checks) : undefined;
+
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-cache",
@@ -67,6 +73,7 @@ app.post("/api/generate", async (req, res) => {
       client: new Anthropic({ apiKey }),
       system,
       input,
+      prompt,
       signal: ctrl.signal,
       on: { delta: (d) => send("delta", d), status: (s) => send("status", s) },
     });
@@ -77,6 +84,21 @@ app.post("/api/generate", async (req, res) => {
     if (!res.writableEnded && !ctrl.signal.aborted) send("error", { error: S.describeError(err, Anthropic) });
   } finally {
     res.end();
+  }
+});
+
+app.post("/api/review", async (req, res) => {
+  const input = S.cleanInput(req.body);
+  const draft = typeof req.body?.draft === "string" ? req.body.draft : "";
+  if (!draft) return res.status(400).json({ error: "검증할 글이 없습니다." });
+  const apiKey = apiKeyFrom(req);
+  if (!apiKey) return res.status(400).json({ error: NO_KEY });
+  const ctrl = new AbortController();
+  res.on("close", () => ctrl.abort());
+  try {
+    res.json(await R.runReview({ client: new Anthropic({ apiKey }), input, draft, signal: ctrl.signal }));
+  } catch (err) {
+    if (!res.headersSent) res.status(500).json({ error: S.describeError(err, Anthropic) });
   }
 });
 

@@ -32,7 +32,7 @@
   if (settings.apiKey && !validApiKey(settings.apiKey)) settings.apiKey = "";
   let stats = { posts: 0, images: 0, listings: 0, ...store.get("medinet_stats", {}) };
   let history = store.get("medinet_history", []);
-  const office = () => ({ name: settings.name, phone: settings.phone, address: settings.address });
+  const office = () => ({ name: settings.name, phone: settings.phone, address: settings.address, regNo: settings.regNo, agent: settings.agent });
 
   function toast(msg) {
     const t = $("#toast");
@@ -119,6 +119,7 @@
   });
 
   const S = window.MedinetShared;
+  const R = window.MedinetReview;
   let sdkPromise = null;
   const loadSdk = () =>
     (sdkPromise ??= import("https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.8.0/+esm").then((m) => m.default));
@@ -140,7 +141,10 @@
         const { Anthropic, client } = await browserClient();
         const system = S.blogSystem(await loadPromptFile(S.BLOG_PROMPT_FILE), body.office);
         try {
-          const r = await S.runBlog({ client, system, input: S.cleanInput(body), on, signal });
+          const input = S.cleanInput(body);
+          const rv = body.revise;
+          const prompt = rv ? R.buildRevisionPrompt(input, rv.draft, rv.reviews, rv.checks) : undefined;
+          const r = await S.runBlog({ client, system, input, prompt, on, signal });
           if (signal.aborted) throw abortError();
           if (r.stop_reason === "refusal") throw new Error("이 주제는 작성이 거절되었습니다. 주제를 바꿔서 다시 시도해 주세요.");
           return r;
@@ -177,6 +181,24 @@
         }
       }
       throw new Error("연결이 중간에 끊겼습니다. 다시 시도해 주세요.");
+    },
+
+    // 5인 독자 검증: {reviews, avg, min, complete, mustCount, passed}
+    async review(body, on, signal) {
+      if (mode === "browser") {
+        const { Anthropic, client } = await browserClient();
+        try {
+          return await R.runReview({ client, input: S.cleanInput(body), draft: body.draft, on, signal });
+        } catch (err) {
+          if (signal.aborted) throw abortError();
+          if (err instanceof Anthropic.AnthropicError) throw new Error(S.describeError(err, Anthropic));
+          throw err;
+        }
+      }
+      const res = await fetch("/api/review", { method: "POST", headers: headers(), body: JSON.stringify(body), signal });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || `서버 오류 (${res.status})`);
+      return j;
     },
 
     async listings(text) {
@@ -502,29 +524,174 @@
     return [...seen.values()];
   }
 
-  async function finishResult(raw, { sources = [], topic = "", save = true } = {}) {
+  async function finishResult(raw, { sources = [], topic = "", save = true, input = null, review = null, keep = null, count = true } = {}) {
     sources = bodySources(raw, sources);
     const parsed = showResult(raw, { sources });
     current = {
-      raw, parsed, sources, topic,
-      slots: new Map(parsed.images.map((s) => [Number(s.id), { spec: s.kind === "cover" ? { ...s, topic: parsed.title || topic } : s, canvas: null, photo: null, variant: 0 }])),
+      raw, parsed, sources, topic, input, review,
+      slots: new Map(parsed.images.map((s) => {
+        const spec = s.kind === "cover" ? { ...s, topic: parsed.title || topic } : s;
+        // 고쳐 쓴 글에서 설계가 같은 이미지는 그대로, 직접 넣은 내 사진은 유지합니다
+        const old = keep?.get(Number(s.id));
+        if (old && JSON.stringify(old.spec) === JSON.stringify(spec)) return [Number(s.id), old];
+        const mine = old?.photo && old.spec.kind === spec.kind ? { photo: old.photo, userImg: old.userImg } : { photo: null };
+        return [Number(s.id), { spec, canvas: null, variant: 0, ...mine }];
+      })),
     };
+    showChecks();
+    showReview();
     await drawSlots();
     if (save && parsed.title) {
-      history.unshift({ id: Date.now(), at: new Date().toISOString(), topic, title: parsed.title, raw, sources });
+      history.unshift({ id: Date.now(), at: new Date().toISOString(), topic, title: parsed.title, raw, sources, input });
       history = history.slice(0, 20);
       if (!store.set("medinet_history", history)) {
         history = history.slice(0, 5);
         store.set("medinet_history", history);
       }
-      bump("posts");
-      bump("images", parsed.images.length);
+      if (count) {
+        bump("posts");
+        bump("images", parsed.images.length);
+      }
     }
     return parsed;
   }
 
+  // ── 발행 전 자동 점검 ──
+  const currentChecks = () => (current ? R.checkPost({ parsed: current.parsed, input: current.input, office: office() }) : []);
+  function showChecks() {
+    const list = currentChecks();
+    const fails = list.filter((c) => c.level === "fail").length;
+    $("#autoCheckBox").hidden = !current;
+    $("#autoCheckSum").textContent = list.length ? `고칠 것 ${fails} · 확인할 것 ${list.length - fails}` : "걸린 항목 없음";
+    $("#outAutoCheck").innerHTML = list
+      .map((c) => `<li class="${c.level === "fail" ? "no" : "warn"}"><span class="mk">${c.level === "fail" ? "수정" : "확인"}</span><div>${esc(c.msg)}</div></li>`)
+      .join("");
+  }
+
+  // ── 5인 독자 검증 ──
+  function showReview() {
+    const v = current?.review;
+    $("#reviewBox").hidden = !v;
+    if (!v) return;
+    $("#reviewSum").textContent = `평균 ${v.avg.toFixed(2)} · 최저 ${v.min} · ${v.passed ? "합격" : v.complete ? "기준 미달 (평균 4.0 이상, 3.5 미만 없음)" : "일부 검토 실패"}`;
+    $("#reviewNote").textContent = v.note || "";
+    $("#outReview").innerHTML = v.reviews
+      .map((r) =>
+        r.error
+          ? `<li class="no"><span class="mk">실패</span><div><b>${esc(r.name)}</b> — ${esc(r.error)}</div></li>`
+          : `<li class="${r.score >= 3.5 ? "" : "no"}"><span class="mk">${r.score}</span><div><b>${esc(r.name)}</b> — ${esc(r.comment)}${
+              r.issues.length
+                ? `<details><summary>지적 ${r.issues.length}건</summary><ul>${r.issues.map((i) => `<li>${i.severity === "must" ? "<em>필수</em> " : ""}“${esc(i.quote)}” → ${esc(i.fix)}</li>`).join("")}</ul></details>`
+                : ""
+            }</div></li>`
+      )
+      .join("");
+  }
+
   // ── 글 생성 (실시간 스트리밍) ──
   let controller = null;
+  const setStatus = (html, err = false) => {
+    const status = $("#genStatus");
+    status.innerHTML = html;
+    status.classList.toggle("err", err);
+    const mirror = $("#reviewStatus");
+    mirror.innerHTML = html;
+    mirror.classList.toggle("err", err);
+  };
+  function setBusy(busy) {
+    $("#genBtn").disabled = busy;
+    $("#reviewBtn").disabled = busy;
+    $("#stopBtn").hidden = !busy;
+    if (!busy) controller = null;
+  }
+
+  // 글을 흘려 받으며 미리보기에 그립니다. {raw, sources} 를 돌려주고, 중간에 실패하면 err.raw 에 받은 만큼 담습니다.
+  async function streamPost(body, label) {
+    let raw = "";
+    let searches = 0;
+    let lastPaint = 0;
+    try {
+      const result = await api.generate(
+        body,
+        {
+          delta(d) {
+            raw += d;
+            const now = performance.now();
+            if (now - lastPaint > 180) {
+              lastPaint = now;
+              showResult(raw, { streaming: true });
+              setStatus(`<span class="spin"></span>${label} ${raw.length.toLocaleString()}자${searches ? ` · 자료 검색 ${searches}회` : ""}`);
+            }
+          },
+          status(data) {
+            searches = data.searches || searches;
+            setStatus(`<span class="spin"></span>${esc(data.text)}`);
+          },
+        },
+        controller.signal
+      );
+      if (result.stop_reason === "max_tokens") toast("글이 너무 길어 중간에 끊겼어요. 분량을 줄여 다시 시도해 보세요.");
+      return { raw, sources: result.sources || [], stop_reason: result.stop_reason };
+    } catch (err) {
+      err.raw = raw;
+      throw err;
+    }
+  }
+
+  // 5명이 읽고 → 기준에 못 미치거나 필수 지적이 있으면 한 번 고쳐 씁니다
+  async function reviewAndRevise() {
+    const base = current;
+    if (!base || base.demo) return toast("먼저 글을 만들어 주세요 (예시 글은 검증하지 않아요)");
+    if (!serverKey && !settings.apiKey) {
+      toast("먼저 설정에서 API 키를 넣어 주세요");
+      return go("settings");
+    }
+    const input = base.input || { topic: base.topic || base.parsed.title };
+    const signal = controller.signal;
+    setStatus(`<span class="spin"></span>독자 5명이 읽는 중… (1~2분)`);
+    const review = await api.review({ ...input, draft: base.raw }, { status: (s) => setStatus(`<span class="spin"></span>${esc(s.text)}`) }, signal);
+    if (current !== base) return setStatus("검증 중에 다른 글을 열어 결과를 반영하지 않았습니다.");
+    const checks = currentChecks();
+    const needsFix = !review.passed || review.mustCount > 0 || checks.some((c) => c.level === "fail");
+    const hasFeedback = review.reviews.some((r) => r.issues?.length) || checks.length;
+    base.review = review;
+    showReview();
+    if (!needsFix || !hasFeedback) {
+      return setStatus(review.passed ? `검증 합격 — 평균 ${review.avg.toFixed(2)}. 필수 수정은 없습니다.` : "검토 일부가 실패해 고쳐 쓰지 않았습니다. 다시 시도해 주세요.", !review.passed);
+    }
+
+    const restore = () => finishResult(base.raw, { sources: base.sources, topic: base.topic, input: base.input, review, keep: base.slots, save: false });
+    current = null; // 고쳐 쓰는 동안에는 복사 버튼이 반쯤 쓴 글을 가져가지 않게 합니다
+    try {
+      const next = await streamPost({ ...input, office: office(), revise: { draft: base.raw, reviews: review.reviews, checks } }, "지적을 반영해 고쳐 쓰는 중…");
+      const parsed = parseResult(next.raw);
+      if (!parsed.title || !parsed.body || next.stop_reason === "max_tokens") {
+        await restore();
+        return setStatus("고쳐 쓴 결과가 온전하지 않아 원래 글을 그대로 두었습니다.", true);
+      }
+      review.note = "아래 점수는 고치기 전 글의 평가입니다. 고친 글은 다시 채점하지 않았으니, 필요하면 한 번 더 검증하세요.";
+      await finishResult(next.raw, { sources: [...new Map([...base.sources, ...next.sources].map((s) => [s.url, s])).values()], topic: base.topic, input: base.input, review, keep: base.slots, count: false });
+      setStatus(`지적을 반영해 고쳤습니다. (고치기 전 평균 ${review.avg.toFixed(2)}) 원래 글은 ‘작성 기록’에 남아 있어요.`);
+    } catch (err) {
+      await restore();
+      throw err;
+    }
+  }
+  $("#reviewBtn").addEventListener("click", async () => {
+    if (!current || controller) return;
+    controller = new AbortController();
+    setBusy(true);
+    try {
+      await reviewAndRevise();
+    } catch (err) {
+      if (err.name === "AbortError") setStatus("멈췄습니다.");
+      else setStatus(esc(err.message), true);
+    } finally {
+      setBusy(false);
+    }
+  });
+  $("#autoReview").checked = store.get("medinet_autoreview", false) === true;
+  $("#autoReview").addEventListener("change", (e) => store.set("medinet_autoreview", e.target.checked));
   $("#blogForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -537,62 +704,38 @@
       return go("settings");
     }
 
-    const status = $("#genStatus");
-    const setStatus = (html, err = false) => {
-      status.innerHTML = html;
-      status.classList.toggle("err", err);
-    };
-    $("#genBtn").disabled = true;
-    $("#stopBtn").hidden = false;
+    if (controller) return;
+    controller = new AbortController();
+    setBusy(true);
     setStatus(`<span class="spin"></span>글 구성을 생각하는 중… (2~4분 걸려요)`);
     current = null;
+    $("#reviewBox").hidden = $("#autoCheckBox").hidden = true;
 
-    let raw = "";
-    let sources = [];
-    let searches = 0;
-    let lastPaint = 0;
-    controller = new AbortController();
+    const input = S.cleanInput(body);
     try {
-      const result = await api.generate(
-        body,
-        {
-          delta(d) {
-            raw += d;
-            const now = performance.now();
-            if (now - lastPaint > 180) {
-              lastPaint = now;
-              showResult(raw, { streaming: true });
-              setStatus(`<span class="spin"></span>글 쓰는 중… ${raw.length.toLocaleString()}자${searches ? ` · 자료 검색 ${searches}회` : ""}`);
-            }
-          },
-          status(data) {
-            searches = data.searches || searches;
-            setStatus(`<span class="spin"></span>${esc(data.text)}`);
-          },
-        },
-        controller.signal
-      );
-      sources = result.sources || [];
-      if (result.stop_reason === "max_tokens") toast("글이 너무 길어 중간에 끊겼어요. 분량을 줄여 다시 시도해 보세요.");
+      const { raw, sources } = await streamPost(body, "글 쓰는 중…");
       setStatus(`<span class="spin"></span>이미지 그리고 사진 찾는 중…`);
-      const parsed = await finishResult(raw, { sources, topic: body.topic });
+      const parsed = await finishResult(raw, { sources, topic: body.topic, input });
       if (!parsed.title || !parsed.body) setStatus("결과 형식이 조금 달라요. 그대로 쓰거나 다시 만들어 보세요.", true);
-      else setStatus(`완성! 이미지 ${parsed.images.length}장 · 인용 출처 ${current.sources.length}개 — 오른쪽 위 ① 제목 → ② 본문 → ③ 태그 순서로 복사해 네이버에 붙여 넣으세요.`);
+      else {
+        setStatus(`완성! 이미지 ${parsed.images.length}장 · 인용 출처 ${current.sources.length}개 — 오른쪽 위 ① 제목 → ② 본문 → ③ 태그 순서로 복사해 네이버에 붙여 넣으세요.`);
+        if ($("#autoReview").checked) await reviewAndRevise();
+      }
     } catch (err) {
       if (err.name === "AbortError") {
         setStatus("멈췄습니다.");
-        if (raw) await finishResult(raw, { sources, topic: body.topic, save: false });
+        if (err.raw && !current) await finishResult(err.raw, { topic: body.topic, input, save: false });
       } else setStatus(esc(err.message), true);
     } finally {
-      $("#genBtn").disabled = false;
-      $("#stopBtn").hidden = true;
-      controller = null;
+      setBusy(false);
     }
   });
   $("#stopBtn").addEventListener("click", () => controller?.abort());
 
   $("#demoBtn").addEventListener("click", async () => {
+    if (controller) return;
     await finishResult(window.MEDINET_DEMO, { topic: "예시", save: false });
+    current.demo = true;
     $("#genStatus").textContent = "예시 화면입니다. 수치는 실제 자료가 아닙니다.";
   });
 
@@ -827,7 +970,7 @@
     if (open) {
       const h = history[Number(open.dataset.open)];
       go("blog");
-      await finishResult(h.raw, { sources: h.sources || [], topic: h.topic, save: false });
+      await finishResult(h.raw, { sources: h.sources || [], topic: h.topic, input: h.input || null, save: false });
       $("#genStatus").textContent = `기록에서 불러왔어요 (${new Date(h.at).toLocaleDateString("ko-KR")})`;
     }
     if (del) {
@@ -903,7 +1046,7 @@
 
   // ── 설정 ──
   const sf = $("#settingsForm");
-  const SETTING_KEYS = ["apiKey", "pexelsKey", "name", "phone", "address"];
+  const SETTING_KEYS = ["apiKey", "pexelsKey", "name", "phone", "address", "regNo", "agent"];
   for (const k of SETTING_KEYS) sf.elements[k].value = settings[k] || "";
   sf.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -930,6 +1073,7 @@
     refreshChrome();
     checkStatus();
     if (current) {
+      showChecks();
       for (const s of current.slots.values()) s.canvas = null;
       drawSlots();
     }

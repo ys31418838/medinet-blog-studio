@@ -135,6 +135,12 @@ if (location.protocol === "file:") {
             <span>최신 자료 웹 검색 <small>통계·제도를 실제 출처로 확인하고 링크를 답니다</small></span>
           </label>
 
+          <label class="switch">
+            <input type="checkbox" id="autoReview">
+            <span class="track"></span>
+            <span>완성 후 5인 검증까지 자동 <small>AI 호출이 최대 6번 더 들어 요금과 시간이 늘어요</small></span>
+          </label>
+
           <div class="form-actions">
             <button type="submit" class="btn primary big" id="genBtn">자동으로 완성하기</button>
             <button type="button" class="btn ghost" id="stopBtn" hidden>멈추기</button>
@@ -159,6 +165,7 @@ if (location.protocol === "file:") {
                 <button class="btn small primary" data-copy="title">① 제목 복사</button>
                 <button class="btn small primary" id="pasteHelperBtn">② 본문+이미지 붙여넣기</button>
                 <button class="btn small primary" data-copy="tags">③ 태그 복사</button>
+                <button class="btn small" id="reviewBtn" type="button" title="독자 5명의 시각으로 검토하고, 기준에 못 미치면 고쳐 씁니다 (AI 호출 최대 6번)">5인 검증·수정</button>
                 <button class="btn small" id="saveAllBtn" title="이미지를 파일로 받아 두고 싶을 때">이미지 파일 저장</button>
               </div>
             </div>
@@ -170,6 +177,8 @@ if (location.protocol === "file:") {
               <p id="outMeta"></p>
             </div>
 
+            <p class="status review-status" id="reviewStatus" role="status"></p>
+
             <article class="post" id="outBody"></article>
 
             <div class="sub-box" id="tagsBox" hidden>
@@ -179,6 +188,16 @@ if (location.protocol === "file:") {
             <div class="sub-box" id="sourcesBox" hidden>
               <h3>본문에 인용한 출처 <small>(링크를 눌러 내용을 한 번 확인해 주세요)</small></h3>
               <ol id="outSources"></ol>
+            </div>
+            <div class="sub-box" id="autoCheckBox" hidden>
+              <h3>발행 전 자동 점검 <small id="autoCheckSum"></small></h3>
+              <ul class="checks" id="outAutoCheck"></ul>
+              <p class="hint">낱말과 형식만 보는 점검입니다. 사실과 법 해석은 발행 전에 직접 확인해 주세요.</p>
+            </div>
+            <div class="sub-box" id="reviewBox" hidden>
+              <h3>5인 독자 검증 <small id="reviewSum"></small></h3>
+              <p class="hint" id="reviewNote"></p>
+              <ul class="checks" id="outReview"></ul>
             </div>
             <div class="sub-box" id="checkBox" hidden>
               <h3>AI 브리핑 기준 점검 <small>(프롬프트 10·11번)</small></h3>
@@ -234,6 +253,9 @@ if (location.protocol === "file:") {
         <label class="field"><span>상호</span><input name="name" placeholder="메디넷 부동산"></label>
         <label class="field"><span>전화</span><input name="phone" placeholder="02-3141-8838"></label>
         <label class="field"><span>주소</span><input name="address" placeholder="마포구 동교로 253"></label>
+        <label class="field"><span>중개사무소 등록번호 <small>(매물 광고 글 명시사항)</small></span><input name="regNo"></label>
+        <label class="field"><span>개업공인중개사 성명 <small>(매물 광고 글 명시사항)</small></span><input name="agent"></label>
+        <p class="hint">매물을 광고하는 글에는 등록된 상호를 그대로 적어야 합니다. 위 정보는 이 브라우저에만 저장됩니다.</p>
         <div class="form-actions"><button class="btn primary" type="submit">저장</button><span class="status" id="settingsStatus"></span></div>
         <p class="hint" id="promptInfo"></p>
       </form>
@@ -258,6 +280,7 @@ if (location.protocol === "file:") {
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="shared.js"></script>
+<script src="review.js"></script>
 <script src="images.js"></script>
 <script src="demo.js"></script>
 <script src="app.js"></script>
