@@ -53,6 +53,8 @@ if (location.protocol === "file:") {
       <button class="nav-item" data-page="listing"><span class="ico">▦</span>매물 정리</button>
       <button class="nav-item" data-page="history"><span class="ico">⟲</span>작성 기록 <span class="count" id="histCount">0</span></button>
       <button class="nav-item" data-page="settings"><span class="ico">⚙</span>설정</button>
+      <a class="nav-link" id="homeLink" href="https://medinet-homepage.vercel.app/" target="_blank" rel="noopener"><span class="ico">⌂</span>내 홈페이지 ↗</a>
+      <a class="nav-link" id="analysisLink" href="https://medinet-yeonnam-analysis.vercel.app/" target="_blank" rel="noopener"><span class="ico">◎</span>연남동 상권 분석기 ↗</a>
     </nav>
 
     <div class="side-stats">
@@ -203,6 +205,12 @@ if (location.protocol === "file:") {
 
             <article class="post" id="outBody"></article>
 
+            <div class="sub-box" id="linkBox" hidden>
+              <h3>바로가기 · QR코드 <small>(② 본문+이미지 붙여넣기를 하면 글 맨 끝에 함께 들어갑니다)</small></h3>
+              <ul class="link-list" id="outLinks"></ul>
+              <img class="link-qr" id="linkQr" alt="바로가기 QR코드">
+            </div>
+
             <div class="sub-box" id="tagsBox" hidden>
               <h3>태그</h3>
               <div class="tags" id="outTags"></div>
@@ -278,6 +286,9 @@ if (location.protocol === "file:") {
         <label class="field"><span>중개사무소 등록번호 <small>(매물 광고 글 명시사항)</small></span><input name="regNo"></label>
         <label class="field"><span>개업공인중개사 성명 <small>(매물 광고 글 명시사항)</small></span><input name="agent"></label>
         <p class="hint">매물을 광고하는 글에는 등록된 상호를 그대로 적어야 합니다. 위 정보는 이 브라우저에만 저장됩니다.</p>
+        <div class="card-head"><h2>바로가기 링크</h2><p>글 맨 끝에 주소와 QR코드로 들어가고, 왼쪽 메뉴에서 새 창으로 열립니다. 비우면 넣지 않습니다.</p></div>
+        <label class="field"><span>내 홈페이지 주소</span><input name="homeUrl" placeholder="https://medinet-homepage.vercel.app/"></label>
+        <label class="field"><span>연남동 상권 분석기 주소</span><input name="analysisUrl" placeholder="https://medinet-yeonnam-analysis.vercel.app/"></label>
         <div class="form-actions"><button class="btn primary" type="submit">저장</button><span class="status" id="settingsStatus"></span></div>
         <p class="hint" id="promptInfo"></p>
       </form>
@@ -301,6 +312,7 @@ if (location.protocol === "file:") {
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="shared.js"></script>
 <script src="review.js"></script>
 <script src="keyword.js"></script>

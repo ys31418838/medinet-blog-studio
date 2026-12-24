@@ -23,7 +23,8 @@
     },
   };
   const DEFAULT_OFFICE = { name: "메디넷 부동산", phone: "02-3141-8838", address: "마포구 동교로 253" };
-  let settings = { apiKey: "", ...DEFAULT_OFFICE, ...store.get("medinet_settings", {}) };
+  const DEFAULT_LINKS = { homeUrl: "https://medinet-homepage.vercel.app/", analysisUrl: "https://medinet-yeonnam-analysis.vercel.app/" };
+  let settings = { apiKey: "", ...DEFAULT_OFFICE, ...DEFAULT_LINKS, ...store.get("medinet_settings", {}) };
   // 키에는 영문·숫자·기호만 들어갈 수 있습니다. 한글·공백·보이지 않는 문자가 섞이면 요청 자체가 실패하므로 걸러 냅니다.
   const cleanKey = (s) => String(s || "").replace(/[^\x21-\x7E]/g, "");
   const validApiKey = (s) => /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(s);
@@ -42,7 +43,46 @@
     toast.timer = setTimeout(() => t.classList.remove("show"), 2200);
   }
 
+  // ── 홈페이지·상권 분석기 바로가기 ──
+  // http(s) 주소만 씁니다. 앞부분을 빼고 적으면 https:// 를 붙입니다
+  function cleanUrl(value) {
+    const s = String(value || "").trim();
+    if (!s) return "";
+    try {
+      const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`);
+      return /^https?:$/.test(u.protocol) ? u.href : "";
+    } catch {
+      return "";
+    }
+  }
+  const siteLinks = () =>
+    [
+      { label: `${settings.name || "부동산"} 홈페이지`, url: cleanUrl(settings.homeUrl) },
+      { label: "연남동 상권 분석기", url: cleanUrl(settings.analysisUrl) },
+    ].filter((l) => l.url);
+  const anchor = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+  // 네이버에 붙여 넣는 글. 링크가 풀려도 주소가 남도록 주소를 그대로 적습니다
+  const linksHtml = (links) =>
+    `<p><b>${esc(settings.name || "부동산")} 바로가기</b></p>` +
+    links.map((l) => `<p>▶ ${esc(l.label)}: ${anchor(l.url, l.url)}</p>`).join("") +
+    `<p>휴대전화 카메라로 아래 QR코드를 비추면 바로 열립니다.</p>`;
+  let linkCanvas = null;
+  async function renderLinkBox() {
+    const links = siteLinks();
+    linkCanvas = links.length
+      ? await MedinetImages.render({ kind: "links", title: "QR코드로 바로 보기", links }, office())
+      : null;
+    $("#linkBox").hidden = !linkCanvas;
+    if (!linkCanvas) return;
+    $("#outLinks").innerHTML = links.map((l) => `<li><b>${esc(l.label)}</b> ${anchor(l.url, l.url)}</li>`).join("");
+    $("#linkQr").src = linkCanvas.toDataURL("image/png");
+  }
+
   function refreshChrome() {
+    for (const [id, url] of [["#homeLink", cleanUrl(settings.homeUrl)], ["#analysisLink", cleanUrl(settings.analysisUrl)]]) {
+      $(id).hidden = !url;
+      if (url) $(id).href = url;
+    }
     $("#statPosts").textContent = stats.posts;
     $("#statImages").textContent = stats.images;
     $("#statListings").textContent = stats.listings;
@@ -510,6 +550,7 @@
   });
 
   function showResult(raw, { streaming = false, sources = [] } = {}) {
+    if (streaming) $("#linkBox").hidden = true;
     $("#emptyState").hidden = true;
     $("#result").hidden = false;
     const p = parseResult(raw);
@@ -557,6 +598,7 @@
     };
     showChecks();
     showReview();
+    await renderLinkBox();
     await drawSlots();
     if (save && parsed.title) {
       history.unshift({ id: Date.now(), at: new Date().toISOString(), topic, title: parsed.title, raw, sources, input });
@@ -933,6 +975,12 @@
     });
     clone.querySelectorAll(".need").forEach((p) => p.setAttribute("style", "background:#FFF1A8"));
     clone.querySelectorAll("[class]").forEach((el) => el.removeAttribute("class"));
+    const links = siteLinks();
+    if (links.length && linkCanvas) {
+      clone.insertAdjacentHTML("beforeend", linksHtml(links));
+      if (withImages)
+        clone.insertAdjacentHTML("beforeend", `<p style="text-align:center"><img src="${linkCanvas.toDataURL("image/png")}" alt="바로가기 QR코드" width="760"></p>`);
+    }
     return { html: clone.innerHTML, text: clone.innerText };
   }
   $$("[data-copy]").forEach((btn) =>
@@ -988,8 +1036,14 @@
       } else buf.appendChild(node);
     }
     flush();
+    const links = siteLinks();
+    if (links.length && linkCanvas) {
+      buf.innerHTML = linksHtml(links);
+      flush();
+      pieces.push({ type: "image", slot: { spec: { id: "qr" }, canvas: linkCanvas } });
+    }
     let n = 0;
-    pieces.forEach((p) => (p.label = p.type === "image" ? `이미지 ${pad2(p.slot.spec.id)}` : `글 ${++n}`));
+    pieces.forEach((p) => (p.label = p.type !== "image" ? `글 ${++n}` : p.slot.spec.id === "qr" ? "QR코드 이미지" : `이미지 ${pad2(p.slot.spec.id)}`));
     return pieces;
   }
 
@@ -1056,6 +1110,7 @@
     if (window.JSZip) {
       const zip = new JSZip();
       for (const s of slots) zip.file(fileName(s), await toBlob(s.photo || s.canvas));
+      if (linkCanvas) zip.file("바로가기_QR코드.png", await toBlob(linkCanvas));
       download(await zip.generateAsync({ type: "blob" }), `${slug(current.parsed.title) || "블로그"}_이미지.zip`);
       toast(`이미지 ${slots.length}장을 압축 파일로 저장했어요`);
     } else {
@@ -1161,7 +1216,7 @@
 
   // ── 설정 ──
   const sf = $("#settingsForm");
-  const SETTING_KEYS = ["apiKey", "pexelsKey", "name", "phone", "address", "regNo", "agent"];
+  const SETTING_KEYS = ["apiKey", "pexelsKey", "name", "phone", "address", "regNo", "agent", "homeUrl", "analysisUrl"];
   for (const k of SETTING_KEYS) sf.elements[k].value = settings[k] || "";
   sf.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1173,6 +1228,11 @@
     if (settings.apiKey && !validApiKey(settings.apiKey)) {
       warn.push("API 키 모양이 올바르지 않아요 (sk-ant- 로 시작해야 합니다). console.anthropic.com 에서 복사한 키를 그대로 붙여 넣어 주세요");
       settings.apiKey = "";
+    }
+    for (const k of ["homeUrl", "analysisUrl"]) {
+      const raw = settings[k];
+      settings[k] = cleanUrl(raw);
+      if (raw && !settings[k]) warn.push("홈페이지·분석기 주소는 https:// 로 시작하는 주소만 넣을 수 있어 비웠어요");
     }
     const rawPx = settings.pexelsKey;
     settings.pexelsKey = cleanKey(rawPx);
@@ -1189,6 +1249,7 @@
     checkStatus();
     if (current) {
       showChecks();
+      renderLinkBox();
       for (const s of current.slots.values()) s.canvas = null;
       drawSlots();
     }

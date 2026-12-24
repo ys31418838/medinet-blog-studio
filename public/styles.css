@@ -31,6 +31,12 @@ h1,h2,h3{margin:0;line-height:1.3;text-wrap:balance}
 .nav-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:#DCE6F7;border-radius:10px;padding:10px 12px;font-size:15px}
 .nav-item .ico{width:20px;text-align:center;opacity:.85}
 .nav-item:hover{background:var(--navy-2);color:#fff}
+.nav-link{display:flex;align-items:center;gap:10px;color:#DCE6F7;border-radius:10px;padding:10px 12px;font-size:15px;text-decoration:none}
+.nav-link .ico{width:20px;text-align:center;opacity:.85}
+.nav-link:hover{background:var(--navy-2);color:#fff}
+.link-list{margin:0 0 12px;padding-left:20px;font-size:14px}
+.link-list a{color:var(--primary);word-break:break-all}
+.link-qr{display:block;width:100%;max-width:600px;border:1px solid var(--line);border-radius:12px}
 .nav-item.on{background:#fff;color:var(--navy);font-weight:700}
 .nav-item .count{margin-left:auto;font-size:12px;background:rgba(255,255,255,.14);border-radius:20px;padding:0 8px;font-variant-numeric:tabular-nums}
 .nav-item.on .count{background:var(--primary-soft);color:var(--primary)}

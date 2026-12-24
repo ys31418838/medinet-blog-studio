@@ -717,7 +717,52 @@
       drawLines(ctx, wrap(ctx, spec.guide || spec.caption || "", 860, 3), cx, cy + 150, 34);
       ctx.textAlign = "left";
     },
+
+    // 홈페이지·분석기 바로가기 QR코드 (spec.links: [{label, url}])
+    links(ctx, spec, office, logo) {
+      const { top, bottom } = frame(ctx, spec, office, logo);
+      const items = spec.links || [];
+      const gap = 40;
+      const cw = Math.min(510, (W - 140 - gap * (items.length - 1)) / items.length);
+      let x = (W - cw * items.length - gap * (items.length - 1)) / 2;
+      ctx.textAlign = "center";
+      for (const item of items) {
+        const cx = x + cw / 2;
+        ctx.fillStyle = C.soft2;
+        ctx.strokeStyle = C.line;
+        ctx.lineWidth = 2;
+        rr(ctx, x, top, cw, bottom - top, 20);
+        ctx.fill();
+        ctx.stroke();
+        drawQr(ctx, item.url, cx, top + 20, 340);
+        ctx.fillStyle = C.navy;
+        ctx.font = f(30, 800);
+        ctx.fillText(wrap(ctx, item.label, cw - 30, 1)[0] || "", cx, top + 396);
+        ctx.fillStyle = C.muted;
+        ctx.font = f(19, 500);
+        ctx.fillText(wrap(ctx, item.url.replace(/^https?:\/\//, "").replace(/\/$/, ""), cw - 30, 1)[0] || "", cx, top + 426);
+        x += cw + gap;
+      }
+      ctx.textAlign = "left";
+    },
   };
+
+  // 흰 바탕(여백 4칸)에 QR코드를 그립니다. 칸 크기는 정수로 맞춰야 경계가 흐려지지 않습니다
+  function drawQr(ctx, text, cx, y, size) {
+    const qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount();
+    const cell = Math.floor(size / (n + 8));
+    const side = cell * (n + 8);
+    const left = Math.round(cx - side / 2);
+    ctx.fillStyle = C.white;
+    ctx.fillRect(left, y, side, side);
+    ctx.fillStyle = "#000000";
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++)
+        if (qr.isDark(r, c)) ctx.fillRect(left + (c + 4) * cell, y + (r + 4) * cell, cell, cell);
+  }
 
   async function render(spec, office, photo) {
     await loadFonts();
