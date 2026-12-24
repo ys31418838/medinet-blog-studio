@@ -22,12 +22,14 @@
       }
     },
   };
-  const DEFAULT_OFFICE = { name: "메디넷 부동산", phone: "02-3141-8838", address: "마포구 동교로 253" };
+  const DEFAULT_OFFICE = { name: "메디넷 부동산", phone: "02-3141-8837~8", address: "마포구 동교로 253" };
   const DEFAULT_LINKS = { homeUrl: "https://medinet-homepage.vercel.app/", analysisUrl: "https://medinet-yeonnam-analysis.vercel.app/" };
   let settings = { apiKey: "", ...DEFAULT_OFFICE, ...DEFAULT_LINKS, ...store.get("medinet_settings", {}) };
   // 키에는 영문·숫자·기호만 들어갈 수 있습니다. 한글·공백·보이지 않는 문자가 섞이면 요청 자체가 실패하므로 걸러 냅니다.
   const cleanKey = (s) => String(s || "").replace(/[^\x21-\x7E]/g, "");
   const validApiKey = (s) => /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(s);
+  // 예전 기본 번호로 저장해 둔 브라우저도 새 표기로 바꿉니다
+  if (/^02-3141-883[78]$/.test(settings.phone)) settings.phone = DEFAULT_OFFICE.phone;
   settings.apiKey = cleanKey(settings.apiKey);
   settings.pexelsKey = cleanKey(settings.pexelsKey);
   if (settings.apiKey && !validApiKey(settings.apiKey)) settings.apiKey = "";
